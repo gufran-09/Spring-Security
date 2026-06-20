@@ -44,7 +44,7 @@ public class JwtUtils {
                 .subject(username)
                 .issuedAt(new Date())
                 .expiration(new Date((new Date().getTime() +jwtExpirationMs)))
-                .signWith(key())
+                .signWith(key()) // key -> secretkey
                 .compact();
     }
     // Getting Username from JWT Token

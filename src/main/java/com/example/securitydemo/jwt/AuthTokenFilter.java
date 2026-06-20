@@ -11,10 +11,8 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.web.authentication.WebAuthenticationDetails;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
-import org.springframework.web.filter.GenericFilterBean;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
@@ -22,38 +20,59 @@ import java.io.IOException;
 @Component
 public class AuthTokenFilter extends OncePerRequestFilter {
 
+    private static final Logger logger =
+            LoggerFactory.getLogger(AuthTokenFilter.class);
+
     @Autowired
-    private  JwtUtils jwtUtils;
+    private JwtUtils jwtUtils;
+
     @Autowired
     private UserDetailsService userDetailsService;
-    @Autowired
-    private static final Logger logger= LoggerFactory.getLogger(AuthTokenFilter.class);
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
-                                    FilterChain filterChain) throws ServletException, IOException {
-        logger.debug("AuthTokenFilter called for URI: {}",request.getRequestURI());
-        try{
-            String jwt=parsJwt(request);
-            if(jwt!=null && jwtUtils.validateJwtToken(jwt)){
-                String username=jwtUtils.getUserNameFromJWTToken(jwt);
-                UserDetails userDetails=userDetailsService.loadUserByUsername(username);
-                UsernamePasswordAuthenticationToken authentication=new UsernamePasswordAuthenticationToken(
-                        userDetails,null,userDetails.getAuthorities());
-                authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                                    FilterChain filterChain)
+            throws ServletException, IOException {
+
+        logger.debug("AuthTokenFilter called for URI: {}", request.getRequestURI());
+
+        try {
+            String jwt = parseJwt(request);
+
+            if (jwt != null && jwtUtils.validateJwtToken(jwt)) {
+                String username = jwtUtils.getUserNameFromJWTToken(jwt);
+
+                UserDetails userDetails =
+                        userDetailsService.loadUserByUsername(username);
+
+                UsernamePasswordAuthenticationToken authentication =
+                        new UsernamePasswordAuthenticationToken(
+                                userDetails,
+                                null,
+                                userDetails.getAuthorities()
+                        );
+
+                authentication.setDetails(
+                        new WebAuthenticationDetailsSource().buildDetails(request)
+                );
+
                 SecurityContextHolder.getContext().setAuthentication(authentication);
-                logger.debug("Roles from JWT: {}",userDetails.getAuthorities());
+
+                logger.debug("User authenticated: {}", username);
+                logger.debug("Authorities: {}", userDetails.getAuthorities());
             }
-        }catch (Exception e){
-            logger.error("Cannot see user authentication: {}",e.getMessage());
+
+        } catch (Exception e) {
+            logger.error("Cannot set user authentication", e);
         }
-        filterChain.doFilter(request,response);
+
+        filterChain.doFilter(request, response);
     }
 
-    private String parsJwt(HttpServletRequest request) {
-        String jwt=jwtUtils.getJwtFromHeader(request);
-        logger.debug("AuthTokenFilter.java: {}",jwt);
+    private String parseJwt(HttpServletRequest request) {
+        String jwt = jwtUtils.getJwtFromHeader(request);
+        logger.debug("Extracted JWT: {}", jwt);
         return jwt;
     }
 }
