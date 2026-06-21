@@ -1,7 +1,6 @@
 package com.example.securitydemo.jwt;
 
 import io.jsonwebtoken.*;
-import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
@@ -11,15 +10,14 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
-import java.security.Key;
-import java.util.Base64;
+import java.nio.charset.StandardCharsets;
 import java.util.Date;
 
 @Component
 public class JwtUtils {
 
     @Value("${spring.app.jwtExpirationMs}")
-    private int jwtExpirationMs;
+    private long jwtExpirationMs;
     @Value("${spring.app.jwtSecret}")
     private String jwtSecret;
 
@@ -31,7 +29,7 @@ public class JwtUtils {
     public String getJwtFromHeader(HttpServletRequest request){
         String bearerToken= request.getHeader("Authorization");
         logger.debug("Authorization Header: {}",bearerToken);
-        if(bearerToken!=null && bearerToken.startsWith("Bearer")){
+        if(bearerToken!=null && bearerToken.startsWith("Bearer ")){
             return bearerToken.substring(7); // Remove Bearer Prefix
         }
         return null;
@@ -50,23 +48,20 @@ public class JwtUtils {
     // Getting Username from JWT Token
     public String getUserNameFromJWTToken(String token){
         return Jwts.parser()
-                .verifyWith((SecretKey) key())
+                .verifyWith(key())
                 .build().parseSignedClaims(token)
                 .getPayload().getSubject();
     }
-    // Generate Sigining Key
+    // Generate Signing Key
 
-    public Key key(){
-        return Keys.hmacShaKeyFor(
-                Decoders.BASE64.decode(jwtSecret)
-        );
+    public SecretKey key(){
+        return Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
     }
     // Validate JWT Token
     public boolean validateJwtToken(String authToken){
         try{
-            System.out.println("Validate");
             Jwts.parser()
-                    .verifyWith((SecretKey) key())
+                    .verifyWith(key())
                     .build()
                     .parseSignedClaims(authToken);
             return true;

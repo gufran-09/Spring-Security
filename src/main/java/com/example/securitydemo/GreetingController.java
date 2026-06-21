@@ -11,7 +11,6 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
-import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,7 +27,8 @@ import java.util.stream.Collectors;
 public class GreetingController {
 
     @Autowired
-    private AuthenticationManager authenticationmanager;
+    private AuthenticationManager authenticationManager;
+
     @Autowired
     private JwtUtils jwtUtils;
 
@@ -38,12 +38,13 @@ public class GreetingController {
     }
 
     @PreAuthorize("hasRole('USER')")
-    @GetMapping("user")
+    @GetMapping("/user")
     public String userEndPoint(){
-        return "Hellp, User!";
+        return "Hello, User!";
     }
+
     @PreAuthorize("hasRole('ADMIN')")
-    @GetMapping("admin")
+    @GetMapping("/admin")
     public String adminEndPoint(){
         return "Hello, Admin!";
     }
@@ -52,7 +53,7 @@ public class GreetingController {
     public ResponseEntity<?> authenticateUser(@RequestBody LoginRequest loginRequest){
         Authentication authentication;
         try{
-            authentication=authenticationmanager.authenticate(
+            authentication = authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(
                             loginRequest.getUsername(),
                             loginRequest.getPassword()
@@ -63,15 +64,15 @@ public class GreetingController {
             map.put("message","Bad credentials");
             map.put("status",false);
 
-            return new ResponseEntity<>(map, HttpStatus.NOT_FOUND);
+            return new ResponseEntity<>(map, HttpStatus.UNAUTHORIZED);
         }
         SecurityContextHolder.getContext().setAuthentication(authentication);
-        UserDetails userDetails= (UserDetails) authentication.getPrincipal();
-        String jwtToken=jwtUtils.generateTokenFromUsername(userDetails);
-        List<String> roles=userDetails.getAuthorities().stream()
-                .map(item ->item.getAuthority())
+        UserDetails userDetails = (UserDetails) authentication.getPrincipal();
+        String jwtToken = jwtUtils.generateTokenFromUsername(userDetails);
+        List<String> roles = userDetails.getAuthorities().stream()
+                .map(item -> item.getAuthority())
                 .collect(Collectors.toList());
-        LoginResponse response=new LoginResponse(userDetails.getUsername(),jwtToken,roles);
+        LoginResponse response = new LoginResponse(jwtToken, userDetails.getUsername(), roles);
         return ResponseEntity.ok(response);
     }
 }
